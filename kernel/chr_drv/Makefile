@@ -27,9 +27,6 @@ chr_drv.a: $(OBJS)
 	@$(AR) rcs chr_drv.a $(OBJS)
 	sync
 
-keyboard.s: kb.S ../../include/linux/config.h
-	@$(CPP) kb.S -o keyboard.s
-
 clean:
 	@rm -f core *.o *.a tmp_make keyboard.s
 	@for i in *.c;do rm -f `basename $$i .c`.s;done

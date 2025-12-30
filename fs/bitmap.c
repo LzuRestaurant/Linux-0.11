@@ -10,39 +10,41 @@
 #include <linux/sched.h>
 #include <linux/kernel.h>
 
-#define clear_block(addr) \
-__asm__ __volatile__ ("cld\n\t" \
-	"rep\n\t" \
-	"stosl" \
-	::"a" (0),"c" (BLOCK_SIZE/4),"D" ((long) (addr)))
+#define clear_block(addr) memset((void *)(addr), 0, BLOCK_SIZE)
 
-#define set_bit(nr,addr) ({\
-register int res ; \
-__asm__ __volatile__("btsl %2,%3\n\tsetb %%al": \
-"=a" (res):"0" (0),"r" (nr),"m" (*(addr))); \
-res;})
+static inline int set_bit(int nr, void *addr) {
+    int *a = (int *)addr;
+    int mask = 1 << (nr & 31);
+    int *p = a + (nr >> 5);
+    int old = (*p & mask) != 0;
+    *p |= mask;
+    return old;
+}
 
-#define clear_bit(nr,addr) ({\
-register int res ; \
-__asm__ __volatile__("btrl %2,%3\n\tsetnb %%al": \
-"=a" (res):"0" (0),"r" (nr),"m" (*(addr))); \
-res;})
+static inline int clear_bit(int nr, void *addr) {
+    int *a = (int *)addr;
+    int mask = 1 << (nr & 31);
+    int *p = a + (nr >> 5);
+    int old = (*p & mask) != 0;
+    *p &= ~mask;
+    return !old;
+}
 
-#define find_first_zero(addr) ({ \
-int __res; \
-__asm__ __volatile__ ("cld\n" \
-	"1:\tlodsl\n\t" \
-	"notl %%eax\n\t" \
-	"bsfl %%eax,%%edx\n\t" \
-	"je 2f\n\t" \
-	"addl %%edx,%%ecx\n\t" \
-	"jmp 3f\n" \
-	"2:\taddl $32,%%ecx\n\t" \
-	"cmpl $8192,%%ecx\n\t" \
-	"jl 1b\n" \
-	"3:" \
-	:"=c" (__res):"c" (0),"S" (addr)); \
-__res;})
+static inline int find_first_zero(void *addr) {
+    int *p = (int *)addr;
+    int i;
+    for (i = 0; i < 8192 / 32; i++) {
+        if (~p[i]) {
+            int j;
+            for (j = 0; j < 32; j++) {
+                if (!((p[i] >> j) & 1)) {
+                    return i * 32 + j;
+                }
+            }
+        }
+    }
+    return 8192;
+}
 
 void free_block(int dev, int block)
 {

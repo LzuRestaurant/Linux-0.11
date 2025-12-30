@@ -1,27 +1,40 @@
 UNAME := $(shell uname)
 
-ifeq ($(UNAME), Linux)
-	AS	= as --32
-	LD	= ld
-	#LDFLAGS = -m elf_i386 -x 
-	LDFLAGS = -m elf_i386
-	CC	= gcc
-	CFLAGS  = -g -m32 -fno-builtin -fno-stack-protector -fomit-frame-pointer -fstrength-reduce #-Wall
+# RISC-V Toolchain
+CROSS_COMPILE = riscv64-unknown-elf-
 
-	CPP	= cpp -nostdinc
-	AR	= ar
-	STRIP = strip
-	OBJCOPY = objcopy
-	# we should use -fno-stack-protector with gcc 4.3
-	gcc_version=$(shell ls -l `which gcc` | tr '-' '\n' | tail -1)
-endif
+AS	= $(CC) $(CFLAGS) -c
+LD	= $(CROSS_COMPILE)ld
+LDFLAGS = -m elf64lriscv
+CC	= $(CROSS_COMPILE)gcc
+CFLAGS  = -g -mcmodel=medany -fno-builtin -fno-stack-protector -fomit-frame-pointer -march=rv64imac_zicsr -mabi=lp64 -Wall
+CPP	= $(CROSS_COMPILE)cpp -nostdinc
+AR	= $(CROSS_COMPILE)ar
+STRIP = $(CROSS_COMPILE)strip
+OBJCOPY = $(CROSS_COMPILE)objcopy
+
+# ifeq ($(UNAME), Linux)
+# 	AS	= as --32
+# 	LD	= ld
+# 	#LDFLAGS = -m elf_i386 -x
+# 	LDFLAGS = -m elf_i386
+# 	CC	= gcc
+# 	CFLAGS  = -g -m32 -fno-builtin -fno-stack-protector -fomit-frame-pointer -fstrength-reduce #-Wall
+#
+# 	CPP	= cpp -nostdinc
+# 	AR	= ar
+# 	STRIP = strip
+# 	OBJCOPY = objcopy
+# 	# we should use -fno-stack-protector with gcc 4.3
+# 	gcc_version=$(shell ls -l `which gcc` | tr '-' '\n' | tail -1)
+# endif
 
 
 
 ifeq ($(UNAME), Darwin)
 	AS	= i386-elf-as --32
 	LD	= i386-elf-ld
-	#LDFLAGS = -m elf_i386 -x 
+	#LDFLAGS = -m elf_i386 -x
 	LDFLAGS = -m elf_i386
 	#CC	= i386-elf-gcc-4.3.2
 	CC	= i386-elf-gcc

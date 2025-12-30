@@ -29,6 +29,7 @@
 
 #include <linux/sched.h>
 #include <linux/tty.h>
+#include <string.h>
 #include <asm/io.h>
 #include <asm/system.h>
 
@@ -36,6 +37,17 @@
  * These are set up by the setup-routine at boot-time:
  */
 
+#define ORIG_X			0
+#define ORIG_Y			0
+#define ORIG_VIDEO_PAGE		0
+#define ORIG_VIDEO_MODE		0x03
+#define ORIG_VIDEO_COLS 	80
+#define ORIG_VIDEO_LINES	25
+#define ORIG_VIDEO_EGA_AX	0
+#define ORIG_VIDEO_EGA_BX	0
+#define ORIG_VIDEO_EGA_CX	0
+
+/*
 #define ORIG_X			(*(unsigned char *)0x90000)
 #define ORIG_Y			(*(unsigned char *)0x90001)
 #define ORIG_VIDEO_PAGE		(*(unsigned short *)0x90004)
@@ -45,6 +57,7 @@
 #define ORIG_VIDEO_EGA_AX	(*(unsigned short *)0x90008)
 #define ORIG_VIDEO_EGA_BX	(*(unsigned short *)0x9000a)
 #define ORIG_VIDEO_EGA_CX	(*(unsigned short *)0x9000c)
+*/
 
 #define VIDEO_TYPE_MDA		0x10	/* Monochrome Text Display	*/
 #define VIDEO_TYPE_CGA		0x11	/* CGA Display 			*/
@@ -104,6 +117,12 @@ static inline void set_origin(void)
 	sti();
 }
 
+static void memsetw(void *s, unsigned short c, int count)
+{
+    unsigned short *p = (unsigned short *)s;
+    while (count--) *p++ = c;
+}
+
 static void scrup(void)
 {
 	if (video_type == VIDEO_TYPE_EGAC || video_type == VIDEO_TYPE_EGAM)
@@ -113,57 +132,24 @@ static void scrup(void)
 			pos += video_size_row;
 			scr_end += video_size_row;
 			if (scr_end > video_mem_end) {
-				__asm__("cld\n\t"
-					"rep\n\t"
-					"movsl\n\t"
-					"movl video_num_columns,%1\n\t"
-					"rep\n\t"
-					"stosw"
-					::"a" (video_erase_char),
-					"c" ((video_num_lines-1)*video_num_columns>>1),
-					"D" (video_mem_start),
-					"S" (origin)
-					);
+				memcpy((void *)video_mem_start, (void *)origin, (video_num_lines-1)*video_size_row);
+				memsetw((void *)(video_mem_start + (video_num_lines-1)*video_size_row), video_erase_char, video_num_columns);
 				scr_end -= origin-video_mem_start;
 				pos -= origin-video_mem_start;
 				origin = video_mem_start;
 			} else {
-				__asm__("cld\n\t"
-					"rep\n\t"
-					"stosw"
-					::"a" (video_erase_char),
-					"c" (video_num_columns),
-					"D" (scr_end-video_size_row)
-					);
+				memsetw((void *)(scr_end-video_size_row), video_erase_char, video_num_columns);
 			}
 			set_origin();
 		} else {
-			__asm__("cld\n\t"
-				"rep\n\t"
-				"movsl\n\t"
-				"movl video_num_columns,%%ecx\n\t"
-				"rep\n\t"
-				"stosw"
-				::"a" (video_erase_char),
-				"c" ((bottom-top-1)*video_num_columns>>1),
-				"D" (origin+video_size_row*top),
-				"S" (origin+video_size_row*(top+1))
-				);
+			memmove((void *)(origin+video_size_row*top), (void *)(origin+video_size_row*(top+1)), (bottom-top-1)*video_size_row);
+			memsetw((void *)(origin+video_size_row*(bottom-1)), video_erase_char, video_num_columns);
 		}
 	}
 	else		/* Not EGA/VGA */
 	{
-		__asm__("cld\n\t"
-			"rep\n\t"
-			"movsl\n\t"
-			"movl video_num_columns,%%ecx\n\t"
-			"rep\n\t"
-			"stosw"
-			::"a" (video_erase_char),
-			"c" ((bottom-top-1)*video_num_columns>>1),
-			"D" (origin+video_size_row*top),
-			"S" (origin+video_size_row*(top+1))
-			);
+		memmove((void *)(origin+video_size_row*top), (void *)(origin+video_size_row*(top+1)), (bottom-top-1)*video_size_row);
+		memsetw((void *)(origin+video_size_row*(bottom-1)), video_erase_char, video_num_columns);
 	}
 }
 
@@ -171,33 +157,13 @@ static void scrdown(void)
 {
 	if (video_type == VIDEO_TYPE_EGAC || video_type == VIDEO_TYPE_EGAM)
 	{
-		__asm__("std\n\t"
-			"rep\n\t"
-			"movsl\n\t"
-			"addl $2,%%edi\n\t"	/* %edi has been decremented by 4 */
-			"movl video_num_columns,%%ecx\n\t"
-			"rep\n\t"
-			"stosw"
-			::"a" (video_erase_char),
-			"c" ((bottom-top-1)*video_num_columns>>1),
-			"D" (origin+video_size_row*bottom-4),
-			"S" (origin+video_size_row*(bottom-1)-4)
-			);
+		memmove((void *)(origin+video_size_row*(top+1)), (void *)(origin+video_size_row*top), (bottom-top-1)*video_size_row);
+		memsetw((void *)(origin+video_size_row*top), video_erase_char, video_num_columns);
 	}
 	else		/* Not EGA/VGA */
 	{
-		__asm__("std\n\t"
-			"rep\n\t"
-			"movsl\n\t"
-			"addl $2,%%edi\n\t"	/* %edi has been decremented by 4 */
-			"movl video_num_columns,%%ecx\n\t"
-			"rep\n\t"
-			"stosw"
-			::"a" (video_erase_char),
-			"c" ((bottom-top-1)*video_num_columns>>1),
-			"D" (origin+video_size_row*bottom-4),
-			"S" (origin+video_size_row*(bottom-1)-4)
-			);
+		memmove((void *)(origin+video_size_row*(top+1)), (void *)(origin+video_size_row*top), (bottom-top-1)*video_size_row);
+		memsetw((void *)(origin+video_size_row*top), video_erase_char, video_num_columns);
 	}
 }
 
@@ -257,12 +223,7 @@ static void csi_J(int par)
 		default:
 			return;
 	}
-	__asm__("cld\n\t"
-		"rep\n\t"
-		"stosw\n\t"
-		::"c" (count),
-		"D" (start),"a" (video_erase_char)
-		);
+	memsetw((void *)start, video_erase_char, count);
 }
 
 static void csi_K(int par)
@@ -288,12 +249,7 @@ static void csi_K(int par)
 		default:
 			return;
 	}
-	__asm__("cld\n\t"
-		"rep\n\t"
-		"stosw\n\t"
-		::"c" (count),
-		"D" (start),"a" (video_erase_char)
-		);
+	memsetw((void *)start, video_erase_char, count);
 }
 
 void csi_m(void)
@@ -458,10 +414,7 @@ void con_write(struct tty_struct * tty)
 						pos -= video_size_row;
 						lf();
 					}
-					__asm__("movb attr,%%ah\n\t"
-						"movw %%ax,%1\n\t"
-						::"a" (c),"m" (*(short *)pos)
-						);
+					*(unsigned short *)pos = ((unsigned char)c) | (attr << 8);
 					pos += 2;
 					x++;
 				} else if (c==27)
@@ -625,7 +578,7 @@ void con_init(void)
 	video_num_lines = ORIG_VIDEO_LINES;
 	video_page = ORIG_VIDEO_PAGE;
 	video_erase_char = 0x0720;
-	
+
 	if (ORIG_VIDEO_MODE == 7)			/* Is this a monochrome display? */
 	{
 		video_mem_start = 0xb0000;
@@ -664,16 +617,16 @@ void con_init(void)
 	}
 
 	/* Let the user known what kind of display driver we are using */
-	
+
 	display_ptr = ((char *)video_mem_start) + video_size_row - 8;
 	while (*display_desc)
 	{
 		*display_ptr++ = *display_desc++;
 		display_ptr++;
 	}
-	
+
 	/* Initialize the variables used for scrolling (mostly EGA/VGA)	*/
-	
+
 	origin	= video_mem_start;
 	scr_end	= video_mem_start + video_num_lines * video_size_row;
 	top	= 0;
@@ -706,5 +659,5 @@ static void sysbeep(void)
 	outb_p(0x37, 0x42);
 	outb(0x06, 0x42);
 	/* 1/8 second */
-	beepcount = HZ/8;	
+	beepcount = HZ/8;
 }

@@ -14,10 +14,16 @@ int open(const char * filename, int flag, ...)
 	va_list arg;
 
 	va_start(arg,flag);
-	__asm__("int $0x80"
-		:"=a" (res)
-		:"0" (__NR_open),"b" (filename),"c" (flag),
-		"d" (va_arg(arg,int)));
+	register long __a7 __asm__("a7") = __NR_open;
+	register long __a0 __asm__("a0") = (long)filename;
+	register long __a1 __asm__("a1") = (long)flag;
+	register long __a2 __asm__("a2") = (long)va_arg(arg, int);
+
+	__asm__ volatile ("ecall"
+		: "+r" (__a0)
+		: "r" (__a7), "r" (__a1), "r" (__a2)
+		: "memory");
+	res = __a0;
 	if (res>=0)
 		return res;
 	errno = -res;

@@ -76,19 +76,7 @@ struct {
  */
 void math_state_restore()
 {
-	if (last_task_used_math == current)
-		return;
-	__asm__("fwait");
-	if (last_task_used_math) {
-		__asm__("fnsave %0"::"m" (last_task_used_math->tss.i387));
-	}
-	last_task_used_math=current;
-	if (current->used_math) {
-		__asm__("frstor %0"::"m" (current->tss.i387));
-	} else {
-		__asm__("fninit"::);
-		current->used_math=1;
-	}
+    // RISC-V FPU save/restore stub
 }
 
 /*
@@ -320,7 +308,7 @@ void do_timer(long cpl)
 		next_timer->jiffies--;
 		while (next_timer && next_timer->jiffies <= 0) {
 			void (*fn)(void);
-			
+
 			fn = next_timer->fn;
 			next_timer->fn = NULL;
 			next_timer = next_timer->next;
@@ -385,28 +373,28 @@ int sys_nice(long increment)
 void sched_init(void)
 {
 	int i;
-	struct desc_struct * p;
+	// struct desc_struct * p;
 
 	if (sizeof(struct sigaction) != 16)
 		panic("Struct sigaction MUST be 16 bytes");
-	set_tss_desc(gdt+FIRST_TSS_ENTRY,&(init_task.task.tss));
-	set_ldt_desc(gdt+FIRST_LDT_ENTRY,&(init_task.task.ldt));
-	p = gdt+2+FIRST_TSS_ENTRY;
+	// set_tss_desc(gdt+FIRST_TSS_ENTRY,&(init_task.task.tss));
+	// set_ldt_desc(gdt+FIRST_LDT_ENTRY,&(init_task.task.ldt));
+	// p = gdt+2+FIRST_TSS_ENTRY;
 	for(i=1;i<NR_TASKS;i++) {
 		task[i] = NULL;
-		p->a=p->b=0;
-		p++;
-		p->a=p->b=0;
-		p++;
+		// p->a=p->b=0;
+		// p++;
+		// p->a=p->b=0;
+		// p++;
 	}
 /* Clear NT, so that we won't have troubles with that later on */
-	__asm__("pushfl ; andl $0xffffbfff,(%esp) ; popfl");
-	ltr(0);
-	lldt(0);
-	outb_p(0x36,0x43);		/* binary, mode 3, LSB/MSB, ch 0 */
-	outb_p(LATCH & 0xff , 0x40);	/* LSB */
-	outb(LATCH >> 8 , 0x40);	/* MSB */
-	set_intr_gate(0x20,&timer_interrupt);
-	outb(inb_p(0x21)&~0x01,0x21);
-	set_system_gate(0x80,&system_call);
+	// __asm__("pushfl ; andl $0xffffbfff,(%esp) ; popfl");
+	// ltr(0);
+	// lldt(0);
+	// outb_p(0x36,0x43);		/* binary, mode 3, LSB/MSB, ch 0 */
+	// outb_p(LATCH & 0xff , 0x40);	/* LSB */
+	// outb(LATCH >> 8 , 0x40);	/* MSB */
+	// set_intr_gate(0x20,&timer_interrupt);
+	// outb(inb_p(0x21)&~0x01,0x21);
+	// set_system_gate(0x80,&system_call);
 }

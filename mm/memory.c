@@ -27,6 +27,9 @@
 #include <linux/sched.h>
 #include <linux/head.h>
 #include <linux/kernel.h>
+#include <string.h>
+
+unsigned long pg_dir[1024] __attribute__((aligned(4096)));
 
 void do_exit(long code);
 
@@ -37,7 +40,7 @@ static inline void oom(void)
 }
 
 #define invalidate() \
-__asm__("movl %%eax,%%cr3"::"a" (0))
+__asm__("sfence.vma x0, x0")
 
 /* these are not to be changed without changing head.s etc */
 #define LOW_MEM 0x100000
@@ -51,8 +54,7 @@ current->start_code + current->end_code)
 
 static long HIGH_MEMORY = 0;
 
-#define copy_page(from,to) \
-__asm__("cld ; rep ; movsl"::"S" (from),"D" (to),"c" (1024))
+#define copy_page(from,to) memcpy((void *)to, (void *)from, 4096)
 
 static unsigned char mem_map [ PAGING_PAGES ] = {0,};
 
@@ -62,24 +64,16 @@ static unsigned char mem_map [ PAGING_PAGES ] = {0,};
  */
 unsigned long get_free_page(void)
 {
-register unsigned long __res asm("ax");
-
-__asm__("std ; repne ; scasb\n\t"
-	"jne 1f\n\t"
-	"movb $1,1(%%edi)\n\t"
-	"sall $12,%%ecx\n\t"
-	"addl %2,%%ecx\n\t"
-	"movl %%ecx,%%edx\n\t"
-	"movl $1024,%%ecx\n\t"
-	"leal 4092(%%edx),%%edi\n\t"
-	"rep ; stosl\n\t"
-	" movl %%edx,%%eax\n"
-	"1: cld"
-	:"=a" (__res)
-	:"0" (0),"i" (LOW_MEM),"c" (PAGING_PAGES),
-	"D" (mem_map+PAGING_PAGES-1)
-	);
-return __res;
+    int i;
+    for (i = PAGING_PAGES - 1; i >= 0; i--) {
+        if (mem_map[i] == 0) {
+            mem_map[i] = 1;
+            unsigned long page = LOW_MEM + (i << 12);
+            memset((void *)page, 0, 4096);
+            return page;
+        }
+    }
+    return 0;
 }
 
 /*
@@ -235,7 +229,7 @@ void un_wp_page(unsigned long * table_entry)
 	*table_entry = new_page | 7;
 	invalidate();
 	copy_page(old_page,new_page);
-}	
+}
 
 /*
  * This routine handles present pages, when users try to write

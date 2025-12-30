@@ -57,9 +57,14 @@ extern long startup_time;
 /*
  * This is set up by the setup-routine at boot-time
  */
+/*
 #define EXT_MEM_K (*(unsigned short *)0x90002)
 #define DRIVE_INFO (*(struct drive_info *)0x90080)
 #define ORIG_ROOT_DEV (*(unsigned short *)0x901FC)
+*/
+#define EXT_MEM_K (16*1024)
+#define DRIVE_INFO (*(struct drive_info *)0) // Not used if we comment out assignment
+#define ORIG_ROOT_DEV 0x301
 
 /*
  * Yeah, yeah, it's ugly, but I cannot find how to do this correctly
@@ -105,18 +110,19 @@ struct drive_info { char dummy[32]; } drive_info;
 
 void main(void)		/* This really IS void, no error here. */
 {			/* The startup routine assumes (well, ...) this */
+    printk("Main start\n");
 /*
  * Interrupts are still disabled. Do necessary setups, then
  * enable them
  */
 
  	ROOT_DEV = ORIG_ROOT_DEV;
- 	drive_info = DRIVE_INFO;
+ 	// drive_info = DRIVE_INFO;
 	memory_end = (1<<20) + (EXT_MEM_K<<10);
 	memory_end &= 0xfffff000;
 	if (memory_end > 16*1024*1024)
 		memory_end = 16*1024*1024;
-	if (memory_end > 12*1024*1024) 
+	if (memory_end > 12*1024*1024)
 		buffer_memory_end = 4*1024*1024;
 	else if (memory_end > 6*1024*1024)
 		buffer_memory_end = 2*1024*1024;

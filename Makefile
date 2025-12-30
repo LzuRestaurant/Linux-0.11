@@ -19,7 +19,9 @@ RAMDISK =
 include Makefile.header
 
 # 链接器标志
-LDFLAGS	+= -Ttext 0 -e startup_32
+# LDFLAGS	+= -Ttext 0 -e startup_32
+# LDFLAGS	+= -Ttext 0x80200000 -e _start
+LDFLAGS	+= -T linker.ld
 
 # 编译器标志
 CFLAGS	+= $(RAMDISK) -Iinclude
@@ -49,14 +51,21 @@ LIBS	=lib/lib.a
 all:	Image
 
 # 生成 Image 镜像文件
-Image: boot/bootsect boot/setup tools/system
+Image: tools/system
 	@cp -f tools/system system.tmp
 	@$(STRIP) system.tmp
-	@$(OBJCOPY) -O binary -R .note -R .comment system.tmp tools/kernel
-	@tools/build.sh boot/bootsect boot/setup tools/kernel Image $(ROOT_DEV)
+	@$(OBJCOPY) -O binary -R .note -R .comment system.tmp Image
 	@rm system.tmp
-	@rm -f tools/kernel
 	@sync
+
+# Image: boot/bootsect boot/setup tools/system
+# 	@cp -f tools/system system.tmp
+# 	@$(STRIP) system.tmp
+# 	@$(OBJCOPY) -O binary -R .note -R .comment system.tmp tools/kernel
+# 	@tools/build.sh boot/bootsect boot/setup tools/kernel Image $(ROOT_DEV)
+# 	@rm system.tmp
+# 	@rm -f tools/kernel
+# 	@sync
 
 # 制作启动软盘
 disk: Image
@@ -152,8 +161,18 @@ cscope:
 	@cscope -Rbkq
 
 # 在 QEMU 中启动
-start:
-	@qemu-system-x86_64 -m 16M -boot a -fda Image -hda $(HDA_IMG) -display vnc=:0
+run:
+	@qemu-system-riscv64 \
+    	-M virt \
+    	-m 256M \
+    	-nographic \
+    	-smp 1 \
+    	-kernel ./Image \
+    	-drive file=./Image,if=none,format=raw,id=x0 \
+    	-device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0 \
+    	-append "root=/dev/vda rw console=ttyS0" \
+    	-display vnc=:0
+	# @qemu-system-x86_64 -m 16M -boot a -fda Image -hda $(HDA_IMG) -display vnc=:0
 
 # 在 QEMU 中调试
 debug:
@@ -183,7 +202,7 @@ help:
 	@echo ""
 	@echo "用法:"
 	@echo "     make        -- 生成内核软盘镜像 Image (包含 hda1 上的文件系统)"
-	@echo "     make start  -- 在 qemu 中启动内核"
+	@echo "     make run    -- 在 qemu 中启动内核"
 	@echo "     make debug  -- 在 qemu 中调试内核 (gdb 连接端口 1234)"
 	@echo "     make disk   -- 生成内核镜像并拷贝到软盘"
 	@echo "     make cscope -- 生成 cscope 索引数据库"
