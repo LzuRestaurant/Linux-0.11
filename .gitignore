@@ -2,4 +2,14 @@ Thumbs.db
 *.log
 *.bak
 .DS_Store
-
+*.o
+System.map
+boot/bootsect
+boot/setup
+kernel/blk_drv/blk_drv.a
+kernel/chr_drv/chr_drv.a
+kernel/chr_drv/keyboard.s
+kernel/math/math.a
+lib/lib.a
+tools/system
+Image

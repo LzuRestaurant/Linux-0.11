@@ -1,0 +1,12 @@
+CompileFlags:
+  Add:
+  - -Wall
+  - -Wextra
+  - -I./include
+  - -I./riscvfunc/include
+  - -I./bsp/include
+  - -I./drivers/include
+  - -I./trap/include
+  - --target=riscv64-unknown-elf
+  - -mabi=lp64f
+  - -march=rv64imafc

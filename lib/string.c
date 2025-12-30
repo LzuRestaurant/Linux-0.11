@@ -135,7 +135,7 @@ static inline char * strchr(const char * s,char c)
 
 static inline char * strrchr(const char * s,char c)
 {
-        register char * __res; 
+        register char * __res;
         __asm__("cld\n\t"
                 "movb %%al,%%ah\n"
                 "1:\tlodsb\n\t"
@@ -381,7 +381,7 @@ inline void * memchr(const void * cs,char c,int count)
         return __res;
 }
 
-static inline void * memset(void * s,char c,int count)
+inline void * memset(void * s,char c,int count)
 {
         __asm__("cld\n\t"
                 "rep\n\t"

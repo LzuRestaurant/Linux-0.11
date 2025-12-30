@@ -23,7 +23,7 @@ extern char * strerror(int errno);
  *
  *		(C) 1991 Linus Torvalds
  */
- 
+
 extern inline char * strcpy(char * dest,const char *src);
 extern inline char * strcat(char * dest,const char * src);
 extern inline int strcmp(const char * cs,const char * ct);
@@ -44,4 +44,5 @@ extern inline char * strtok(char * s,const char * ct);
 extern inline void * memcpy(void * dest,const void * src, int n);
 extern inline void * memmove(void * dest,const void * src, int n);
 extern inline void * memchr(const void * cs,char c,int count);
+extern inline void * memset(void * s,char c,int count);
 #endif
